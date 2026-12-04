@@ -1,7 +1,10 @@
 package tech.huit.redis.util;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import redis.clients.jedis.*;
+import redis.clients.jedis.resps.Tuple;
+import redis.clients.jedis.resps.ScanResult;
+import redis.clients.jedis.params.ScanParams;
 
 import java.io.BufferedWriter;
 import java.io.FileWriter;
@@ -87,7 +90,7 @@ public class DataMigration {
 
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
         nodes.add(new HostAndPort(clusterHost, clusterPort));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(500);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);
@@ -155,7 +158,7 @@ public class DataMigration {
         long thisScanCount = 0, thisMigrationCount = 0, thisErrorCount = 0;
         do {
             ScanResult<String> keys = nodeCli.scan(cursor, sp);
-            cursor = keys.getStringCursor();
+            cursor = keys.getCursor();
             List<String> result = keys.getResult();
             for (String key : result) {
                 thisScanCount++;
@@ -192,7 +195,7 @@ public class DataMigration {
                     String hcursor = "0";
                     do {
                         ScanResult<Map.Entry<String, String>> hscanResult = nodeCli.hscan(key, hcursor, sp);
-                        hcursor = hscanResult.getStringCursor();
+                        hcursor = hscanResult.getCursor();
                         Map temp = new HashMap();
                         for (Map.Entry<String, String> entry : hscanResult.getResult()) {
                             temp.put(entry.getKey(), entry.getValue());
@@ -253,7 +256,7 @@ public class DataMigration {
                     List<String> value = new ArrayList<String>();
                     do {
                         ScanResult<String> sscanResult = nodeCli.sscan(key, scursor, sp);
-                        scursor = sscanResult.getStringCursor();
+                        scursor = sscanResult.getCursor();
                         List<String> temp = new ArrayList<String>(sscanResult.getResult().size());
                         for (String data : sscanResult.getResult()) {
                             temp.add(data);
@@ -275,7 +278,7 @@ public class DataMigration {
                     List<Map<String, Double>> value = new ArrayList();
                     do {
                         ScanResult<Tuple> sscanResult = nodeCli.zscan(key, zcursor, sp);
-                        zcursor = sscanResult.getStringCursor();
+                        zcursor = sscanResult.getCursor();
                         Map<String, Double> temp = new HashMap<String, Double>();
                         for (Tuple data : sscanResult.getResult()) {
                             temp.put(data.getElement(), data.getScore());

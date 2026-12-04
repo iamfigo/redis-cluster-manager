@@ -1,6 +1,6 @@
 package me.showstone.redis;
 
-import redis.clients.util.JedisClusterCRC16;
+import redis.clients.jedis.util.JedisClusterCRC16;
 
 public class SoltTest {
 	public static void main(String[] args) {

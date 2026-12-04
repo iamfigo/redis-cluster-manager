@@ -1,6 +1,6 @@
 package me.showstone.redis;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 public class JsonDoubleTest {
 	public static void main(String[] args) {

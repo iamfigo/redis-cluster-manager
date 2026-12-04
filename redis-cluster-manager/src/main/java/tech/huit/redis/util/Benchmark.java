@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisCluster;
-import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.ConnectionPoolConfig;
 
 /**
  * java -cp redis-cluster-manager-jar-with-dependencies.jar com.jumei.util.Benchmark key "驱动有bug，重新建立连接后可以连上" 0 100000 10
@@ -29,7 +29,7 @@ public class Benchmark {
             System.out.println(helpInfo);
         }
         Set<HostAndPort> jedisClusterNodes = new HashSet<HostAndPort>();
-        JedisPoolConfig pool = new JedisPoolConfig();
+        ConnectionPoolConfig pool = new ConnectionPoolConfig();
         pool.setMaxTotal(100);
         HostAndPort hap = new HostAndPort(SystemConf.get("REDIS_HOST"), SystemConf.get("REDIS_PORT", Integer.class));
         jedisClusterNodes.add(hap);

@@ -50,7 +50,7 @@ public class DataMigrationDoubleWriteCheck {
 
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
         nodes.add(new HostAndPort(clusterHost, clusterPort));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(500);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);

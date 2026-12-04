@@ -1,7 +1,10 @@
 package tech.huit.redis.util;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import redis.clients.jedis.*;
+import redis.clients.jedis.resps.Tuple;
+import redis.clients.jedis.resps.ScanResult;
+import redis.clients.jedis.params.ScanParams;
 
 import java.io.FileWriter;
 import java.io.IOException;
@@ -36,7 +39,7 @@ public class ZsetExport {
     private static void connectCluser() {
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
         nodes.add(new HostAndPort(host, port));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(1000);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);
@@ -81,7 +84,7 @@ public class ZsetExport {
         String zcursor = "0";
         do {
             ScanResult<Tuple> sscanResult = cluster.zscan(key, zcursor, sp);
-            zcursor = sscanResult.getStringCursor();
+            zcursor = sscanResult.getCursor();
             for (Tuple data : sscanResult.getResult()) {
                 if ("json".equals(exportType)) {
                     JSONObject dataJson = new JSONObject();

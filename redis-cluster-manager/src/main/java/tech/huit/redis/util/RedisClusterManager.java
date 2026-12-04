@@ -1,12 +1,16 @@
 package tech.huit.redis.util;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import redis.clients.jedis.*;
+import redis.clients.jedis.resps.Tuple;
+import redis.clients.jedis.resps.ScanResult;
+import redis.clients.jedis.params.ScanParams;
 import redis.clients.jedis.exceptions.JedisConnectionException;
-import redis.clients.util.JedisClusterCRC16;
+import redis.clients.jedis.util.JedisClusterCRC16;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -34,7 +38,7 @@ public class RedisClusterManager {
     private static void connectCluser() {
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
         nodes.add(new HostAndPort(REDIS_HOST, REDIS_PORT));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(1000);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);
@@ -229,18 +233,18 @@ public class RedisClusterManager {
     public void exportKeyPre(String keyPre, final String filePath) {
         final String[] exportKeyPre = keyPre.split(",");
         createExportFile(filePath + ".0");
-        Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+        Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
         List<Thread> exportTheadList = new ArrayList<Thread>();
         while (nodes.hasNext()) {
-            Entry<String, JedisPool> entry = nodes.next();
+            Entry<String, ConnectionPool> entry = nodes.next();
             try {
                 entry.getValue().getResource();
             } catch (redis.clients.jedis.exceptions.JedisConnectionException e) {//有失败的节点连不上
                 System.out.println(entry.getKey() + " conn error:" + e.getMessage());
                 continue;
             }
-            final Jedis nodeCli = entry.getValue().getResource();
-            String info = entry.getValue().getResource().info();
+            final Jedis nodeCli = new Jedis(entry.getValue().getResource());
+            String info = nodeCli.info();
             if (info.contains("role:slave")) {//只导出master
                 continue;
             }
@@ -250,7 +254,7 @@ public class RedisClusterManager {
                     String cursor = "0";
                     do {
                         ScanResult<String> keys = nodeCli.scan(cursor);
-                        cursor = keys.getStringCursor();
+                        cursor = keys.getCursor();
                         List<String> result = keys.getResult();
                         for (String key : result) {
                             boolean isExport = false;
@@ -283,7 +287,7 @@ public class RedisClusterManager {
                                 JSONArray value = new JSONArray();
                                 do {
                                     ScanResult<Entry<String, String>> hscanResult = nodeCli.hscan(key, hcursor, sp);
-                                    hcursor = hscanResult.getStringCursor();
+                                    hcursor = hscanResult.getCursor();
                                     for (Entry<String, String> entry : hscanResult.getResult()) {
                                         JSONObject valueData = new JSONObject();
                                         valueData.put("key", entry.getKey());
@@ -313,7 +317,7 @@ public class RedisClusterManager {
                                 JSONArray value = new JSONArray();
                                 do {
                                     ScanResult<String> sscanResult = nodeCli.sscan(key, scursor, sp);
-                                    scursor = sscanResult.getStringCursor();
+                                    scursor = sscanResult.getCursor();
                                     for (String data : sscanResult.getResult()) {
                                         value.add(data);
                                     }
@@ -324,7 +328,7 @@ public class RedisClusterManager {
                                 JSONArray value = new JSONArray();
                                 do {
                                     ScanResult<Tuple> sscanResult = nodeCli.zscan(key, zcursor, sp);
-                                    zcursor = sscanResult.getStringCursor();
+                                    zcursor = sscanResult.getCursor();
                                     for (Tuple data : sscanResult.getResult()) {
                                         JSONObject dataJson = new JSONObject();
                                         dataJson.put("score", data.getScore());
@@ -474,7 +478,7 @@ public class RedisClusterManager {
         JSONObject json = new JSONObject();
         do {
             ScanResult<Tuple> hscanResult = cluster.zscan(key, hcursor, sp);
-            hcursor = hscanResult.getStringCursor();
+            hcursor = hscanResult.getCursor();
             String fileExt;
             for (Tuple entry : hscanResult.getResult()) {
                 String uidKey = entry.getElement();
@@ -551,7 +555,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<Entry<String, String>> hscanResult = cluster.hscan(key, hcursor, sp);
-                    hcursor = hscanResult.getStringCursor();
+                    hcursor = hscanResult.getCursor();
                     for (Entry<String, String> entry : hscanResult.getResult()) {
                         JSONObject valueData = new JSONObject();
                         valueData.put("key", entry.getKey());
@@ -581,7 +585,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<String> sscanResult = cluster.sscan(key, scursor, sp);
-                    scursor = sscanResult.getStringCursor();
+                    scursor = sscanResult.getCursor();
                     for (String data : sscanResult.getResult()) {
                         value.add(data);
                     }
@@ -592,7 +596,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<Tuple> sscanResult = cluster.zscan(key, zcursor, sp);
-                    zcursor = sscanResult.getStringCursor();
+                    zcursor = sscanResult.getCursor();
                     for (Tuple data : sscanResult.getResult()) {
                         JSONObject dataJson = new JSONObject();
                         dataJson.put("score", data.getScore());
@@ -667,7 +671,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<Entry<String, String>> hscanResult = nodeCli.hscan(key, hcursor, sp);
-                    hcursor = hscanResult.getStringCursor();
+                    hcursor = hscanResult.getCursor();
                     for (Entry<String, String> entry : hscanResult.getResult()) {
                         JSONObject valueData = new JSONObject();
                         valueData.put("key", entry.getKey());
@@ -698,7 +702,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<String> sscanResult = nodeCli.sscan(key, scursor, sp);
-                    scursor = sscanResult.getStringCursor();
+                    scursor = sscanResult.getCursor();
                     for (String data : sscanResult.getResult()) {
                         value.add(data);
                     }
@@ -709,7 +713,7 @@ public class RedisClusterManager {
                 JSONArray value = new JSONArray();
                 do {
                     ScanResult<Tuple> sscanResult = nodeCli.zscan(key, zcursor, sp);
-                    zcursor = sscanResult.getStringCursor();
+                    zcursor = sscanResult.getCursor();
                     for (Tuple data : sscanResult.getResult()) {
                         JSONObject dataJson = new JSONObject();
                         dataJson.put("score", data.getScore());
@@ -764,7 +768,7 @@ public class RedisClusterManager {
         long thisScanSize = 0, thisExportSize = 0;
         do {
             ScanResult<String> keys = nodeCli.scan(cursor, sp);
-            cursor = keys.getStringCursor();
+            cursor = keys.getCursor();
             List<String> result = keys.getResult();
             for (String key : result) {
                 thisScanSize++;
@@ -795,7 +799,7 @@ public class RedisClusterManager {
                     JSONArray value = new JSONArray();
                     do {
                         ScanResult<Entry<String, String>> hscanResult = nodeCli.hscan(key, hcursor, sp);
-                        hcursor = hscanResult.getStringCursor();
+                        hcursor = hscanResult.getCursor();
                         for (Entry<String, String> entry : hscanResult.getResult()) {
                             JSONObject valueData = new JSONObject();
                             valueData.put("key", entry.getKey());
@@ -826,7 +830,7 @@ public class RedisClusterManager {
                     JSONArray value = new JSONArray();
                     do {
                         ScanResult<String> sscanResult = nodeCli.sscan(key, scursor, sp);
-                        scursor = sscanResult.getStringCursor();
+                        scursor = sscanResult.getCursor();
                         for (String data : sscanResult.getResult()) {
                             value.add(data);
                         }
@@ -837,7 +841,7 @@ public class RedisClusterManager {
                     JSONArray value = new JSONArray();
                     do {
                         ScanResult<Tuple> sscanResult = nodeCli.zscan(key, zcursor, sp);
-                        zcursor = sscanResult.getStringCursor();
+                        zcursor = sscanResult.getCursor();
                         for (Tuple data : sscanResult.getResult()) {
                             JSONObject dataJson = new JSONObject();
                             dataJson.put("score", data.getScore());
@@ -951,16 +955,16 @@ public class RedisClusterManager {
         Map<String, String> ramMap = new TreeMap<String, String>();
         Map<String, String> inputMap = new TreeMap<String, String>();
         Map<String, String> outputMap = new TreeMap<String, String>();
-        Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+        Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
         while (nodes.hasNext()) {
-            Entry<String, JedisPool> entry = nodes.next();
-            JedisPool pool = entry.getValue();
+            Entry<String, ConnectionPool> entry = nodes.next();
+            ConnectionPool pool = entry.getValue();
             String info = null;
             Jedis jedis;
             try {
-                jedis = pool.getResource();
+                jedis = new Jedis(pool.getResource());
                 info = jedis.info();
-                pool.returnResourceObject(jedis);
+                jedis.close();
             } catch (JedisConnectionException e) {
                 String msg = e.getMessage();
                 if (msg.contains("Connection refused")) {
@@ -1048,12 +1052,12 @@ public class RedisClusterManager {
         Map<String, String> ramMap = new TreeMap<String, String>();
         Map<String, String> inputMap = new TreeMap<String, String>();
         Map<String, String> outputMap = new TreeMap<String, String>();
-        Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+        Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
         while (nodes.hasNext()) {
-            Entry<String, JedisPool> entry = nodes.next();
+            Entry<String, ConnectionPool> entry = nodes.next();
             String info = null;
             try {
-                info = entry.getValue().getResource().info();
+                info = new Jedis(entry.getValue().getResource()).info();
             } catch (JedisConnectionException e) {
                 String msg = e.getMessage();
                 if (msg.contains("Connection refused")) {
@@ -1217,18 +1221,18 @@ public class RedisClusterManager {
     public void dels(String keyPre, final String filePath) {
         final String[] exportKeyPre = keyPre.split(",");
         createExportFile(filePath);
-        Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+        Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
         List<Thread> exportTheadList = new ArrayList<Thread>();
         while (nodes.hasNext()) {
-            Entry<String, JedisPool> entry = nodes.next();
+            Entry<String, ConnectionPool> entry = nodes.next();
             try {
                 entry.getValue().getResource();
             } catch (redis.clients.jedis.exceptions.JedisConnectionException e) {//有失败的节点连不上
                 System.out.println(entry.getKey() + " conn error:" + e.getMessage());
                 continue;
             }
-            final Jedis nodeCli = entry.getValue().getResource();
-            String info = entry.getValue().getResource().info();
+            final Jedis nodeCli = new Jedis(entry.getValue().getResource());
+            String info = nodeCli.info();
             if (info.contains("role:slave")) {//只能从master删除
                 continue;
             }
@@ -1238,7 +1242,7 @@ public class RedisClusterManager {
                     String cursor = "0";
                     do {
                         ScanResult<String> keys = nodeCli.scan(cursor, sp);
-                        cursor = keys.getStringCursor();
+                        cursor = keys.getCursor();
                         List<String> result = keys.getResult();
                         for (String key : result) {
                             scanCount.incrementAndGet();
@@ -1333,10 +1337,6 @@ public class RedisClusterManager {
         }
 
         String cmd = args[0];
-        if ("raminfo".equals(cmd) || "exporth".equals(cmd) || "exportHostKeys".equals(cmd)) {
-        } else {
-            connectCluser();
-        }
 
         if (args.length > 0) {
             if ("add-slave".equals(cmd)) {
@@ -1362,7 +1362,8 @@ public class RedisClusterManager {
                     System.out.println("参数错误！");
                 }
             } else if ("analyze".equals(cmd)) {
-                MonitorUtil.main(args);
+                MonitorUtil.main(Arrays.copyOfRange(args, 1, args.length));
+                return;
             } else if ("exportHostKeys".equals(cmd)) {
                 if (args.length == 5) {
                     rcm.exportHostKeys(args[1], args[2], args[3], args[4]);
@@ -1414,6 +1415,7 @@ public class RedisClusterManager {
                 }
             } else if ("dels".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.dels(args[1], args[2]);
                 } else {
                     System.out.println("dels keyPattern D:/delKey.dat");
@@ -1447,6 +1449,7 @@ public class RedisClusterManager {
                 }
             } else if ("export".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.exportKeyPre(args[1], args[2]);
                 } else {
                     System.out.println("export keyPattern D:/export.dat");
@@ -1459,18 +1462,21 @@ public class RedisClusterManager {
                 }
             } else if ("export-keys".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.exportKeys(args[1], args[2]);
                 } else {
                     System.out.println("export keys D:/export.dat");
                 }
             } else if ("export-keys-file".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.exportKeysFile(args[1], args[2]);
                 } else {
                     System.out.println("export keys D:/export.dat");
                 }
             } else if ("import".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.importKey(args[1], args[2]);
                 } else {
                     System.out.println("import keyPattern D:/import.dat");
@@ -1483,12 +1489,14 @@ public class RedisClusterManager {
                 }
             } else if ("restoreShowPraise".equals(cmd)) {
                 if (args.length == 2) {
+                    connectCluser();
                     rcm.restoreShowPraise(args[1]);
                 } else {
                     System.out.println("restoreUserHash uid1,uid2");
                 }
             } else if ("followRestoreByUids".equals(cmd)) {
                 if (args.length == 2) {
+                    connectCluser();
                     rcm.followRestoreByUids(args[1]);
                 } else {
                     System.out.println("followRestoreByUids uid1,uid2");
@@ -1508,13 +1516,16 @@ public class RedisClusterManager {
                 rcm.keySize();
             } else if ("key-size-count".equals(cmd)) {
                 if (args.length == 3) {
+                    connectCluser();
                     rcm.keySizeCount(args[1], args[2]);
                 } else {
                     System.out.println("key-size-count u_id_set D:/");
                 }
             } else if ("info".equals(cmd)) {
+                connectCluser();
                 rcm.info(args);
             } else if ("monitor".equals(cmd)) {
+                connectCluser();
                 long sleepTime = 1000;
                 if (args.length == 2) {
                     sleepTime = Long.valueOf(args[1]) * 1000;
@@ -1530,6 +1541,7 @@ public class RedisClusterManager {
             } else if ("check".equals(cmd)) {
                 rcm.check();
             } else if ("flush".equals(cmd)) {
+                connectCluser();
                 rcm.flushall();
             } else if ("h".equals(cmd) || "-h".equals(cmd) || "help".equals(cmd)) {
                 printHelp();
@@ -1624,16 +1636,16 @@ public class RedisClusterManager {
             Jedis jedis = new Jedis(hostInfo[0], Integer.valueOf(hostInfo[1]));
             nodeAnalyze(exportTheadList, node, jedis);
         } else {
-            Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+            Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
             while (nodes.hasNext()) {
-                Entry<String, JedisPool> entry = nodes.next();
+                Entry<String, ConnectionPool> entry = nodes.next();
                 if (null != node) {
                     if (!node.equals(entry.getKey())) {
                         continue;
                     }
                 }
-                final Jedis nodeCli = entry.getValue().getResource();
-                String info = entry.getValue().getResource().info();
+                final Jedis nodeCli = new Jedis(entry.getValue().getResource());
+                String info = nodeCli.info();
                 if (null == node && info.contains("role:slave")) {//如果没有指定节点，统计所有master
                     continue;
                 }
@@ -1659,10 +1671,11 @@ public class RedisClusterManager {
                 int len = "serializedlength:".length();
                 do {
                     ScanResult<String> keys = nodeCli.scan(cursor, sp);
-                    cursor = keys.getStringCursor();
+                    cursor = keys.getCursor();
                     List<String> result = keys.getResult();
                     for (String key : result) {
-                        String debug = nodeCli.debug(DebugParams.OBJECT(key));
+                        nodeCli.getConnection().sendCommand(() -> "DEBUG".getBytes(StandardCharsets.US_ASCII), "OBJECT", key);
+                        String debug = nodeCli.getConnection().getStatusCodeReply();
                         int startIndex = debug.indexOf("serializedlength:");
                         int endIndex = debug.indexOf(" ", startIndex);
                         debug = debug.substring(startIndex + len, endIndex);
@@ -2215,10 +2228,10 @@ public class RedisClusterManager {
     }
 
     private void flushall() {
-        Iterator<Entry<String, JedisPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
+        Iterator<Entry<String, ConnectionPool>> nodes = cluster.getClusterNodes().entrySet().iterator();
         while (nodes.hasNext()) {
-            Entry<String, JedisPool> entry = nodes.next();
-            Jedis jedis = entry.getValue().getResource();
+            Entry<String, ConnectionPool> entry = nodes.next();
+            Jedis jedis = new Jedis(entry.getValue().getResource());
             try {
                 jedis.flushAll();
                 System.out.println(entry.getKey() + " flushAll success");
@@ -2646,17 +2659,17 @@ public class RedisClusterManager {
     }
 
     private String getJedisHostInfo(Jedis host) {
-        return host.getClient().getHost() + ":" + host.getClient().getPort();
+        return host.getConnection().getHostAndPort().toString();
     }
 
     private void opt(String[] args) {
         JedisCluster jedisCluster;
         Set<HostAndPort> jedisClusterNodes;
-        JedisPoolConfig pool;
+        ConnectionPoolConfig pool;
         jedisClusterNodes = new HashSet<HostAndPort>();
         jedisClusterNodes.add(new HostAndPort(REDIS_HOST, REDIS_PORT));
 
-        pool = new JedisPoolConfig();
+        pool = new ConnectionPoolConfig();
         pool.setMaxTotal(100);
         jedisCluster = new JedisCluster(jedisClusterNodes, pool);
         long beginTime = System.currentTimeMillis();
@@ -2672,11 +2685,7 @@ public class RedisClusterManager {
             }
         }
         System.out.println("opt useTime->" + ((System.currentTimeMillis() - beginTime)) + "ms ");
-        try {
-            jedisCluster.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        jedisCluster.close();
     }
 
     public Jedis getOldRedis(String key) {
@@ -2699,7 +2708,7 @@ public class RedisClusterManager {
                 String keyAttention = KEY_USER_ATTENTION_ZSET + uid;//此用户的关注队列
                 int slot = JedisClusterCRC16.getCRC16(keyAttention) % 16384;
                 Jedis oldJedis = oldRedisMap.get(slot);
-                Set<Tuple> attentionUids = oldJedis.zrangeWithScores(keyAttention, 0, -1);
+                List<Tuple> attentionUids = oldJedis.zrangeWithScores(keyAttention, 0, -1);
                 if (attentionUids != null && attentionUids.size() > 0) {
                     for (Tuple t : attentionUids) {
                         String attentionUid = t.getElement(); //被关注人的uid
@@ -2713,7 +2722,7 @@ public class RedisClusterManager {
                 String keyFans = KEY_USER_FANS_ZSET + uid;//此用户的粉丝队列
                 int slot2222 = JedisClusterCRC16.getCRC16(keyFans) % 16384;
                 Jedis oldJedis2222 = oldRedisMap.get(slot2222);
-                Set<Tuple> fansUids = oldJedis2222.zrangeWithScores(keyFans, 0, -1);
+                List<Tuple> fansUids = oldJedis2222.zrangeWithScores(keyFans, 0, -1);
                 if (fansUids != null && fansUids.size() > 0) {
                     for (Tuple t : fansUids) {
                         String fansUid = t.getElement(); //粉丝的uid
@@ -2745,10 +2754,10 @@ public class RedisClusterManager {
             try {
                 String key = KEY_USER_SHOW_ZSET + uid;
                 //遍历普通帖
-                Set<String> showIdsNormal = oldRedisMap.get(JedisClusterCRC16.getCRC16(key) % 16384).zrange(key, 0, -1);
+                List<String> showIdsNormal = oldRedisMap.get(JedisClusterCRC16.getCRC16(key) % 16384).zrange(key, 0, -1);
                 if (showIdsNormal != null && showIdsNormal.size() > 0) {
                     for (String showId : showIdsNormal) {
-                        Set<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
+                        List<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
                                 KEY_SHOW_PRAISE_SET + showId, 0, -1);
                         if (tuplesPraise != null && tuplesPraise.size() > 0) {
                             for (Tuple t : tuplesPraise) {
@@ -2761,11 +2770,11 @@ public class RedisClusterManager {
                 }
 
                 //遍历视频帖
-                Set<String> showIdsVideo = getOldRedis(KEY_USER_SHOW_VIDEO_ZSET + uid).zrange(
+                List<String> showIdsVideo = getOldRedis(KEY_USER_SHOW_VIDEO_ZSET + uid).zrange(
                         KEY_USER_SHOW_VIDEO_ZSET + uid, 0, -1);
                 if (showIdsVideo != null && showIdsVideo.size() > 0) {
                     for (String showId : showIdsVideo) {
-                        Set<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
+                        List<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
                                 KEY_SHOW_PRAISE_SET + showId, 0, -1);
                         if (tuplesPraise != null && tuplesPraise.size() > 0) {
                             for (Tuple t : tuplesPraise) {
@@ -2778,11 +2787,11 @@ public class RedisClusterManager {
                 }
 
                 //遍历专栏帖
-                Set<String> showIdsCounsel = getOldRedis(KEY_USER_COUNSEL_SHOW_ZSET + uid).zrange(
+                List<String> showIdsCounsel = getOldRedis(KEY_USER_COUNSEL_SHOW_ZSET + uid).zrange(
                         KEY_USER_COUNSEL_SHOW_ZSET + uid, 0, -1);
                 if (showIdsCounsel != null && showIdsCounsel.size() > 0) {
                     for (String showId : showIdsCounsel) {
-                        Set<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
+                        List<Tuple> tuplesPraise = getOldRedis(KEY_SHOW_PRAISE_SET + showId).zrangeWithScores(
                                 KEY_SHOW_PRAISE_SET + showId, 0, -1);
                         if (tuplesPraise != null && tuplesPraise.size() > 0) {
                             for (Tuple t : tuplesPraise) {

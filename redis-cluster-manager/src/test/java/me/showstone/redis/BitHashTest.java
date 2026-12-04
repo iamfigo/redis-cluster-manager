@@ -3,7 +3,7 @@ package me.showstone.redis;
 import tech.huit.redis.util.SystemConf;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisCluster;
-import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.ConnectionPoolConfig;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -24,7 +24,7 @@ public class BitHashTest {
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
 
         nodes.add(new HostAndPort(SystemConf.get("REDIS_HOST"), SystemConf.get("REDIS_PORT", Integer.class)));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(500);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);

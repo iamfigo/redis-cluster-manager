@@ -22,7 +22,7 @@ public class HtmlScriptCheck {
     private static void connectCluser() {
         Set<HostAndPort> nodes = new HashSet<HostAndPort>();
         nodes.add(new HostAndPort(host, port));
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
+        ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
         poolConfig.setMaxTotal(1000);
         poolConfig.setMaxIdle(10);
         poolConfig.setMinIdle(1);

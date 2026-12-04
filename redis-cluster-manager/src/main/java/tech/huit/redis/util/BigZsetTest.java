@@ -9,7 +9,7 @@ import java.util.Set;
 
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisCluster;
-import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.ConnectionPoolConfig;
 
 /**
  * java -cp redis-cluster-manager-jar-with-dependencies.jar BigZsetTest count=100000 offset=0 isDel=false
@@ -31,7 +31,7 @@ public class BigZsetTest {
 	static {
 		Set<HostAndPort> nodes = new HashSet<HostAndPort>();
 		nodes.add(new HostAndPort(REDIS_HOST, REDIS_PORT));
-		JedisPoolConfig poolConfig = new JedisPoolConfig();
+		ConnectionPoolConfig poolConfig = new ConnectionPoolConfig();
 		poolConfig.setMaxTotal(1000);
 		poolConfig.setMaxIdle(10);
 		poolConfig.setMinIdle(1);

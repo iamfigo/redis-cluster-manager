@@ -21,6 +21,10 @@ import redis.clients.jedis.JedisMonitor;
 
 /**
  * java -cp redis-cluster-manager-jar-with-dependencies.jar com.jumei.util.MonitorUtil cmdFilter=ZREVRANGE isKeyStat=true isCmdDetail=true showTop=1000 host=172.20.16.48 port=5001 maxCountLine=5
+ * java -cp redis-cluster-manager-jar-with-dependencies.jar com.jumei.util.MonitorUtil isKeyStat=true isCmdDetail=true showTop=1000 host=127.0.0.1 port=6209 maxCountLine=5
+ *
+ * 认证参数：password=密码，或 username=账号 password=密码。未提供时不认证。
+ * java -cp redis-cluster-manager-jar-with-dependencies.jar tech.huit.redis.util.MonitorUtil host=127.0.0.1 port=6379 monitorTime=5 username=default password=your-password
  *
  * @author huit
  */
@@ -31,10 +35,12 @@ public class MonitorUtil {
 	static Map<String, AtomicLong> keyStat = new HashMap<String, AtomicLong>();
 	static List<String> cmdList = new ArrayList<String>();
 	static boolean isCmdDetail = false, isKeyStat;
-	static int showTop = 10, port = SystemConf.get("REDIS_PORT", Integer.class);
-	static String filePath = "", ipFilter = "", cmdFilter = "", host = SystemConf.get("REDIS_HOST");
+	static int showTop = 10;
+	static Integer port;
+	static String filePath = "", ipFilter = "", cmdFilter = "", host;
+	static String username = "", password = null;
 	static long monitorTime = 0;
-	public static String helpInfo = "ipFilter=10.0 cmdFilter=ZREVRANGE isKeyStat=true isCmdDetail=true showTop=1000 host=172.20.16.48 port=5001 monitorTime=5";
+	public static String helpInfo = "ipFilter=10.0 cmdFilter=ZREVRANGE isKeyStat=true isCmdDetail=true showTop=1000 host=172.20.16.48 port=5001 monitorTime=5 [username=default] [password=your-password]";
 
 	public static void main(String[] args) throws Exception {
 //		args = "filePath=D:/20171019.log isKeyStat=true showTop=5".split(" ");
@@ -47,27 +53,32 @@ public class MonitorUtil {
 //		args = "filePath=D://monitor_redis_20170213095506.log ipFilter=10.16.31.135 isCmdDetail=true".split(" ");
 		//args = helpInfo.split(" ");
 		for (String arg : args) {
-			if (arg.split("=").length != 2) {
+			String[] option = arg.split("=", 2);
+			if (option.length != 2) {
 				continue;
 			}
 			if (arg.startsWith("filePath=")) {
-				filePath = arg.split("=")[1];
+				filePath = option[1];
 			} else if (arg.startsWith("ipFilter=")) {
-				ipFilter = arg.split("=")[1];
+				ipFilter = option[1];
 			} else if (arg.startsWith("cmdFilter=")) {
-				cmdFilter = arg.split("=")[1];
+				cmdFilter = option[1];
 			} else if (arg.startsWith("isCmdDetail=")) {
-				isCmdDetail = Boolean.valueOf(arg.split("=")[1]);
+				isCmdDetail = Boolean.valueOf(option[1]);
 			} else if (arg.startsWith("isKeyStat=")) {
-				isKeyStat = Boolean.valueOf(arg.split("=")[1]);
+				isKeyStat = Boolean.valueOf(option[1]);
 			} else if (arg.startsWith("showTop=")) {
-				showTop = Integer.valueOf(arg.split("=")[1]);
+				showTop = Integer.valueOf(option[1]);
 			} else if (arg.startsWith("host=")) {
-				host = arg.split("=")[1];
+				host = option[1];
 			} else if (arg.startsWith("port=")) {
-				port = Integer.valueOf(arg.split("=")[1]);
+				port = Integer.valueOf(option[1]);
+			} else if (arg.startsWith("username=")) {
+				username = option[1];
+			} else if (arg.startsWith("password=")) {
+				password = option[1];
 			} else if (arg.startsWith("monitorTime=")) {
-				monitorTime = Long.valueOf(arg.split("=")[1]) * 1000;
+				monitorTime = Long.valueOf(option[1]) * 1000;
 			} else {
 				System.out.println(helpInfo);
 				System.exit(0);
@@ -76,7 +87,7 @@ public class MonitorUtil {
 		System.out.println("filePath=" + filePath + " ipFilter=" + ipFilter + " cmdFilter=" + cmdFilter + " isKeyStat="
 				+ isKeyStat + " isCmdDetail=" + isCmdDetail);
 
-		if (monitorTime > 0 && port > 0) {
+		if (monitorTime > 0) {
 			onlineMonitor();
 		} else {
 			long beginTime = System.currentTimeMillis();
@@ -94,31 +105,52 @@ public class MonitorUtil {
 	}
 
 	public static void onlineMonitor() {
-		@SuppressWarnings("resource")
-		Jedis jedis = new Jedis(host, Integer.valueOf(port));
-		JedisMonitor monitor = new JedisMonitor() {
-			@Override
-			public void onCommand(String command) {
-				parseData(command);
-			}
-		};
-		final long beginTime = System.currentTimeMillis();
-		new Thread(new Runnable() {
-			@Override
-			public void run() {
-				try {
-					Thread.sleep(monitorTime);
-				} catch (InterruptedException e) {
-					e.printStackTrace();
-				} finally {
-					printStat();
-					System.out.println("useTime:" + (System.currentTimeMillis() - beginTime));
-					System.exit(0);
+		if (!username.isEmpty() && password == null) {
+			throw new IllegalArgumentException("指定 username 时必须同时提供 password");
+		}
+		// 命令行参数已解析；只为未提供的连接参数读取旧配置。
+		if (host == null) {
+			host = SystemConf.get("REDIS_HOST");
+		}
+		if (port == null) {
+			port = SystemConf.get("REDIS_PORT", Integer.class);
+		}
+		Jedis jedis = new Jedis(host, port);
+		try {
+			if (password != null) {
+				jedis.connect();
+				if (username.isEmpty()) {
+					jedis.auth(password);
+				} else {
+					jedis.auth(username, password);
 				}
 			}
+			JedisMonitor monitor = new JedisMonitor() {
+				@Override
+				public void onCommand(String command) {
+					parseData(command);
+				}
+			};
+			final long beginTime = System.currentTimeMillis();
+			new Thread(new Runnable() {
+				@Override
+				public void run() {
+					try {
+						Thread.sleep(monitorTime);
+					} catch (InterruptedException e) {
+						e.printStackTrace();
+					} finally {
+						printStat();
+						System.out.println("useTime:" + (System.currentTimeMillis() - beginTime));
+						System.exit(0);
+					}
+				}
 
-		}, "monitorTimer").start();
-		jedis.monitor(monitor);
+			}, "monitorTimer").start();
+			jedis.monitor(monitor);
+		} finally {
+			jedis.close();
+		}
 	}
 
 	public static void printStat() {

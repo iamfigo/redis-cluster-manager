@@ -1,2 +1,4 @@
 #!/usr/bin/env bash
-mvn clean package assembly:assembly
+set -euo pipefail
+cd "$(dirname "$0")"
+mvn clean package assembly:single "$@"
